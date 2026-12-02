@@ -214,7 +214,7 @@
                     var used = sub.images_count || 0;
                     subCounts[sub.id] = used;
                     html += '<option value="' + sub.id + '"' + (String(sub.id) === String(selected) ? " selected" : "") +
-                        ">" + esc(sub.title) + " (" + used + "/" + MAX + ")</option>";
+                        ">" + (sub.parent_id ? "   ↳ " : "") + esc(sub.label || sub.title) + " (" + used + "/" + MAX + ")</option>";
                 });
                 subcategory.innerHTML = html;
                 applyLimit();

@@ -11,6 +11,7 @@ use App\Http\Controllers\CourseControllerss;
 use App\Http\Controllers\EnquiryController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\GalleryImageController;
+use App\Http\Controllers\GalleryManagerController;
 use App\Http\Controllers\GallerySubCategoryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\NavCardController;
@@ -111,6 +112,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'auth.session', 'adm
     Route::post('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
 
     Route::middleware('can:gallery.manage')->group(function () {
+        // Gallery Manager: whole gallery as one tree (Category › Sub Category › Event)
+        Route::get('gallery-manager', [GalleryManagerController::class, 'index'])->name('gallery-manager');
+        Route::patch('gallery-manager/toggle/{type}/{id}', [GalleryManagerController::class, 'toggle'])
+            ->whereIn('type', ['category', 'sub'])->whereNumber('id')->name('gallery-manager.toggle');
         Route::resource('gallery-categories', GalleryController::class);
         Route::resource('gallery-subcategories', GallerySubCategoryController::class);
         // Group editor: all photos of one sub category on one page (sub 0 = photos without a sub category)

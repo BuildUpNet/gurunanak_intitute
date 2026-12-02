@@ -8,9 +8,11 @@
 @php
     $groupTitle = $subCategory ? $subCategory->displayTitle() : $category->title . ' — photos without sub category';
     $limited = (bool) $subCategory;
+    // An event is shown on its sub category's page (e.g. /gallery/events-fests/2026)
+    $pageSub = $subCategory && $subCategory->isEvent() ? $subCategory->parent : $subCategory;
     $siteUrl = $category->slug
-        ? ($subCategory && $subCategory->slug
-            ? route('gallery.sub', [$category->slug, $subCategory->slug])
+        ? ($pageSub && $pageSub->slug
+            ? route('gallery.sub', [$category->slug, $pageSub->slug])
             : route('gallery.category', $category->slug))
         : null;
 @endphp
@@ -21,6 +23,9 @@
         <div>
             <div class="gal-grp-crumb">
                 {{ $category->title }}
+                @if ($subCategory && $subCategory->parent)
+                    <i class="fas fa-chevron-right"></i> {{ $subCategory->parent->title }}
+                @endif
                 @if ($subCategory)
                     <i class="fas fa-chevron-right"></i> {{ $subCategory->title }}
                 @endif

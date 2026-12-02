@@ -66,7 +66,7 @@ class GalleryController extends Controller
 
         GalleryCategory::create($data);
 
-        return redirect()->route('admin.gallery-categories.index')
+        return redirect()->route($request->boolean('from_manager') ? 'admin.gallery-manager' : 'admin.gallery-categories.index')
             ->with('success', 'Gallery category created successfully.');
     }
 
@@ -112,7 +112,7 @@ class GalleryController extends Controller
 
         $gallery_category->update($data);
 
-        return redirect()->route('admin.gallery-categories.index')
+        return redirect()->route($request->boolean('from_manager') ? 'admin.gallery-manager' : 'admin.gallery-categories.index')
             ->with('success', 'Gallery category updated successfully.');
     }
 

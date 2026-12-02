@@ -143,24 +143,35 @@ class PageController extends Controller
         $page = $request->route('page');
         $page = $page === null ? null : (int) $page;
 
+        // Hidden on the website: inactive sub categories + events inside an inactive sub category
+        $hiddenSubIds = $this->hiddenGallerySubIds();
+        $visiblePhotos = function ($q) use ($hiddenSubIds) {
+            $q->where('is_active', 1)->where(function ($q) use ($hiddenSubIds) {
+                $q->whereNull('gallery_sub_category_id')
+                    ->orWhereNotIn('gallery_sub_category_id', $hiddenSubIds ?: [0]);
+            });
+        };
+
+        // Chips = top level sub categories (e.g. 2026); events are shown inside them
         $categories = GalleryCategory::where('is_active', 1)
             ->with([
-                'subcategories' => function ($q) {
-                    $q->where('is_active', 1);
-                }
+                'subcategories' => fn($q) => $q->where('is_active', 1)->topLevel(),
+                'subcategories.children' => fn($q) => $q->where('is_active', 1),
             ])
-            ->withCount(['images' => function ($q) {
-                $q->where('is_active', 1);
-            }])
+            ->withCount(['images' => $visiblePhotos])
             ->latest()
-            ->get();
+            ->get()
+            ->each(fn($c) => $c->setRelation('subcategories', GallerySubCategory::sortTopLevel($c->subcategories)));
 
         // Old links (?category=ID&subcategory=ID&page=N) → 301 to the clean URL
         if ($request->hasAny(['category', 'subcategory', 'page'])) {
             $oldCat = $categories->firstWhere('id', (int) $request->query('category'))
                 ?? ($category ? $categories->firstWhere('slug', $category) : null)
                 ?? $categories->first();
-            $oldSub = $oldCat ? $oldCat->subcategories->firstWhere('id', (int) $request->query('subcategory')) : null;
+            $oldSubId = (int) $request->query('subcategory');
+            // An old event link goes to the page of its sub category
+            $oldSubId = GallerySubCategory::whereKey($oldSubId)->value('parent_id') ?: $oldSubId;
+            $oldSub = $oldCat ? $oldCat->subcategories->firstWhere('id', $oldSubId) : null;
             $oldSub ??= ($oldCat && $sub) ? $oldCat->subcategories->firstWhere('slug', $sub) : null;
 
             return redirect()->to($this->galleryUrl($oldCat, $oldSub, (int) $request->query('page', $page ?? 1)), 301);
@@ -193,24 +204,36 @@ class PageController extends Controller
         $selectedSubCategory = $activeSub->id ?? null;
         $basePath = $this->galleryUrl($activeCategory, $activeSub);
 
+        // Visible sub categories + events of this category, in tree order (sub category, then its events)
+        $visibleSubs = GallerySubCategory::tree(
+            GallerySubCategory::where('gallery_category_id', $activeCategory->id)
+                ->whereNotIn('id', $hiddenSubIds ?: [0])
+                ->get()
+        );
+        $parentIds = $visibleSubs->pluck('parent_id')->filter()->unique()->all();
+
+        // A chip shows its own photos + the photos of its events
+        $chipSubIds = $activeSub
+            ? $visibleSubs->filter(fn($s) => $s->id === $activeSub->id || $s->parent_id === $activeSub->id)->pluck('id')->all()
+            : null;
+
         $imagesQuery = GalleryImage::with(['category', 'subCategory'])
-            ->where('is_active', 1)
-            ->where('gallery_category_id', $selectedCategory ?? 0)
-            ->when($selectedSubCategory, function ($q) use ($selectedSubCategory) {
-                $q->where('gallery_sub_category_id', $selectedSubCategory);
-            })
+            ->where('gallery_category_id', $activeCategory->id)
+            ->where($visiblePhotos)
+            ->when($chipSubIds, fn($q) => $q->whereIn('gallery_sub_category_id', $chipSubIds))
             ->displayOrder();
 
         $view = compact('categories', 'activeCategory', 'activeSub', 'selectedCategory', 'selectedSubCategory');
 
         // Design 1 — group photos: plain equal-height photo grid
-        if ($activeCategory && $activeCategory->isGroupStyle()) {
+        if ($activeCategory->isGroupStyle()) {
+            // A single sub category / event shows at most MAX_IMAGES photos (fits on one page)
+            $single = $activeSub && count($chipSubIds) === 1;
             $total = (clone $imagesQuery)->count();
-            // A sub category shows at most MAX_IMAGES photos (fits on one page)
-            $rows = $activeSub
+            $rows = $single
                 ? $imagesQuery->take(GallerySubCategory::MAX_IMAGES)->get()
                 : $imagesQuery->forPage($page, 12)->get();
-            if ($activeSub) {
+            if ($single) {
                 $total = min($total, GallerySubCategory::MAX_IMAGES);
             }
             $groupImages = new PathPaginator($rows, $total, 12, $page, ['path' => $basePath]);
@@ -223,35 +246,51 @@ class PageController extends Controller
             ]);
         }
 
-        // Design 2 — events: one block per sub category; photos without a sub
-        // category form one block for the category. Order: category's own block
-        // → sub categories by event date (newest first).
-        // A sub category (event) shows at most MAX_IMAGES photos
+        // Design 2 — events: one block per sub category / event (max MAX_IMAGES photos each);
+        // photos without a sub category form one block for the category (shown first).
+        // Events of a sub category (e.g. 2026) come under its heading.
+        $visibleIds = $visibleSubs->pluck('id')->all();
         $images = $imagesQuery->get()
-            ->groupBy(fn($img) => $img->subCategory ? $img->gallery_sub_category_id : 0)
-            ->map(fn($items, $key) => $key ? $items->take(GallerySubCategory::MAX_IMAGES) : $items);
-        $totalPhotos = $images->sum(fn($items) => $items->count());
+            ->groupBy(fn($img) => in_array($img->gallery_sub_category_id, $visibleIds) ? $img->gallery_sub_category_id : 0);
 
-        $allBlocks = $images
-            ->map(function ($items) {
-                $first = $items->first();
-                $sub = $first->subCategory;
+        $allBlocks = collect();
+        if ($images->has(0)) {
+            $allBlocks->push((object) [
+                'title' => $activeCategory->title,
+                'desc' => $activeCategory->short_description,
+                'date' => null,
+                'showNo' => true,
+                'noLabel' => null,
+                'group' => null,
+                'items' => $images->get(0)->values(),
+            ]);
+        }
 
-                return (object) [
-                    'title' => $sub ? $sub->displayTitle() : ($first->category->title ?? 'Campus Gallery'),
-                    'desc' => $sub ? $sub->description : ($first->category->short_description ?? null),
-                    'date' => $sub->event_date ?? null,
-                    // Number circle: sub category decides (show / hide, custom text); category block = auto
-                    'showNo' => $sub ? (bool) $sub->show_number : true,
-                    'noLabel' => $sub->number_label ?? null,
-                    'items' => $items->values(),
-                    'sortSub' => $sub ? 1 : 0,
-                    'sortDate' => $sub && $sub->event_date ? -$sub->event_date->timestamp : PHP_INT_MAX,
-                    'sortId' => $sub->id ?? 0,
-                ];
-            })
-            ->sort(fn($a, $b) => [$a->sortSub, $a->sortDate, $a->sortId] <=> [$b->sortSub, $b->sortDate, $b->sortId])
-            ->values();
+        $subsById = $visibleSubs->keyBy('id');
+        foreach ($visibleSubs as $s) {
+            if (!$images->has($s->id)) {
+                continue;
+            }
+            $isGroup = in_array($s->id, $parentIds);
+            $groupSub = $s->isEvent() ? $subsById->get($s->parent_id) : ($isGroup ? $s : null);
+
+            $allBlocks->push((object) [
+                'title' => $s->displayTitle(),
+                // The group heading already shows the description of a sub category with events
+                'desc' => $isGroup ? null : $s->description,
+                'date' => $s->event_date,
+                // Number circle: sub category / event decides (show / hide, custom text)
+                'showNo' => (bool) $s->show_number,
+                'noLabel' => $s->number_label,
+                'group' => $groupSub ? (object) [
+                    'id' => $groupSub->id,
+                    'title' => $groupSub->displayTitle(),
+                    'desc' => $groupSub->description,
+                ] : null,
+                'items' => $images->get($s->id)->take(GallerySubCategory::MAX_IMAGES)->values(),
+            ]);
+        }
+        $totalPhotos = $allBlocks->sum(fn($b) => $b->items->count());
 
         $perPage = 6;
         $blocks = new PathPaginator(
@@ -268,6 +307,20 @@ class PageController extends Controller
             'blocks' => $blocks,
             'totalPhotos' => $totalPhotos,
         ]);
+    }
+
+    /** Sub category ids hidden on the website: inactive ones + events inside an inactive one. */
+    private function hiddenGallerySubIds(): array
+    {
+        $inactive = GallerySubCategory::where('is_active', 0)->pluck('id')->all();
+        if (!$inactive) {
+            return [];
+        }
+
+        return array_values(array_unique(array_merge(
+            $inactive,
+            GallerySubCategory::whereIn('parent_id', $inactive)->pluck('id')->all()
+        )));
     }
 
     /** Clean gallery URL: /gallery/{category}[/{sub}][/page/{n}] */

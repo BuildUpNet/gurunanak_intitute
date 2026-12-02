@@ -40,7 +40,7 @@
 
                 @can('gallery.manage')
                 <li
-                    class="menu-item {{ request()->routeIs('admin.gallery-categories.*') || request()->routeIs('admin.gallery-subcategories.*') || request()->routeIs('admin.gallery-images.*') ? 'open active' : '' }}">
+                    class="menu-item {{ request()->routeIs('admin.gallery-manager*') || request()->routeIs('admin.gallery-categories.*') || request()->routeIs('admin.gallery-subcategories.*') || request()->routeIs('admin.gallery-images.*') ? 'open active' : '' }}">
                     <a href="javascript:void(0);" class="menu-link">
                         <i class="fas fa-images"></i>
                         <span>Gallery Management</span>
@@ -48,6 +48,13 @@
                     </a>
 
                     <ul class="submenu">
+                        <li>
+                            <a href="{{ route('admin.gallery-manager') }}"
+                                class="{{ request()->routeIs('admin.gallery-manager*') ? 'active' : '' }}">
+                                Gallery Manager
+                            </a>
+                        </li>
+
                         <li>
                             <a href="{{ route('admin.gallery-categories.index') }}"
                                 class="{{ request()->routeIs('admin.gallery-categories.*') ? 'active' : '' }}">
@@ -58,7 +65,7 @@
                         <li>
                             <a href="{{ route('admin.gallery-subcategories.index') }}"
                                 class="{{ request()->routeIs('admin.gallery-subcategories.*') ? 'active' : '' }}">
-                                Gallery Sub Categories
+                                Sub Categories &amp; Events
                             </a>
                         </li>
 

@@ -1,0 +1,31 @@
+/* Add / Edit Gallery Sub Category: level help box + top level / event fields */
+.gal-level-help {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    background: #f3f6ff;
+    border: 1px solid #dbe3ef;
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 24px;
+    color: #334155;
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+.gal-level-help > i {
+    color: #0d47a1;
+    font-size: 18px;
+    margin-top: 2px;
+}
+
+/* JS adds .is-top or .is-event on #galSubForm */
+#galSubForm.is-top .js-event-only,
+#galSubForm.is-event .js-top-only {
+    display: none !important;
+}
+
+/* Without JS show the top level labels only */
+#galSubForm:not(.is-top):not(.is-event) .js-event-only {
+    display: none;
+}

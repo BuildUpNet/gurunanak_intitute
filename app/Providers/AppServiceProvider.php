@@ -37,12 +37,15 @@ class AppServiceProvider extends ServiceProvider
                 return;
             }
 
+            // Menu shows top level sub categories only (e.g. 2026); their events are on the gallery page
             $categories = GalleryCategory::where('is_active', 1)
-                ->with(['subcategories' => function ($q) {
-                    $q->where('is_active', 1);
-                }])
+                ->with([
+                    'subcategories' => fn($q) => $q->where('is_active', 1)->topLevel(),
+                    'subcategories.children' => fn($q) => $q->where('is_active', 1)->select('id', 'parent_id', 'event_date'),
+                ])
                 ->latest()
-                ->get();
+                ->get()
+                ->each(fn($c) => $c->setRelation('subcategories', \App\Models\GallerySubCategory::sortTopLevel($c->subcategories)));
 
             // Old rows without a slug get one (gallery URLs are slug based)
             if ($categories->contains(fn($c) => !$c->slug || $c->slug !== GalleryCategory::cleanSlug($c->slug, $c->title)

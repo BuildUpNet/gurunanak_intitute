@@ -13,6 +13,9 @@
 <div class="panel-card category-card">
     <form action="{{ route('admin.gallery-categories.update', $category->id) }}" method="POST" enctype="multipart/form-data">
         @csrf
+        @if (request()->boolean('from_manager'))
+            <input type="hidden" name="from_manager" value="1">
+        @endif
         @method('PUT')
 
         <div class="form-section-title">
@@ -108,7 +111,7 @@
                 <i class="fas fa-save"></i> Update Category
             </button>
 
-            <a href="{{ route('admin.gallery-categories.index') }}" class="btn back-btn">
+            <a href="{{ request()->boolean('from_manager') ? route('admin.gallery-manager') : route('admin.gallery-categories.index') }}" class="btn back-btn">
                 <i class="fas fa-arrow-left"></i> Back
             </a>
         </div>

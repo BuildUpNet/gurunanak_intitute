@@ -42,11 +42,12 @@ class GalleryImageController extends Controller
         }
 
         // Every sub category (also empty ones, so photos can be added from the list)
-        $subs = GallerySubCategory::when($categoryId, fn($q) => $q->where('gallery_category_id', $categoryId))
-            ->orderByRaw('event_date IS NULL')
-            ->orderByDesc('event_date')
-            ->orderByDesc('id')
-            ->get();
+        // Tree order: each sub category followed by its events
+        $subs = GallerySubCategory::tree(
+            GallerySubCategory::with('parent')
+                ->when($categoryId, fn($q) => $q->where('gallery_category_id', $categoryId))
+                ->get()
+        );
         foreach ($subs as $sub) {
             $cat = $catsById->get($sub->gallery_category_id);
             if ($cat) {
@@ -57,7 +58,7 @@ class GalleryImageController extends Controller
         if ($search !== '') {
             $needle = Str::lower($search);
             $groups = $groups->filter(fn($g) => Str::contains(
-                Str::lower($g->category->title . ' ' . ($g->sub->title ?? '') . ' ' . ($g->sub->heading ?? '')),
+                Str::lower($g->category->title . ' ' . ($g->sub ? $g->sub->pathLabel() . ' ' . $g->sub->title . ' ' . $g->sub->heading : '')),
                 $needle
             ));
         }
@@ -313,9 +314,12 @@ class GalleryImageController extends Controller
             ->latest()
             ->get();
 
-        $subcategories = GallerySubCategory::where('gallery_category_id', $gallery_image->gallery_category_id)
-            ->where('is_active', 1)
-            ->get();
+        $subcategories = GallerySubCategory::tree(
+            GallerySubCategory::with('parent')
+                ->where('gallery_category_id', $gallery_image->gallery_category_id)
+                ->where('is_active', 1)
+                ->get()
+        );
 
         return view('admin.gallery-images.edit', [
             'image' => $gallery_image,
@@ -402,11 +406,20 @@ class GalleryImageController extends Controller
     public function getSubCategories($categoryId)
     {
         // images_count = photos already in it (the upload form shows the free places)
-        $subcategories = GallerySubCategory::where('gallery_category_id', $categoryId)
-            ->where('is_active', 1)
-            ->select('id', 'title')
-            ->withCount('images')
-            ->get();
+        // label = "2026 › Annual Fest" for an event (tree order: sub category, then its events)
+        $subcategories = GallerySubCategory::tree(
+            GallerySubCategory::with('parent')
+                ->where('gallery_category_id', $categoryId)
+                ->where('is_active', 1)
+                ->withCount('images')
+                ->get()
+        )->map(fn($sub) => [
+            'id' => $sub->id,
+            'title' => $sub->title,
+            'label' => $sub->pathLabel(),
+            'parent_id' => $sub->parent_id,
+            'images_count' => $sub->images_count,
+        ])->values();
 
         return response()->json($subcategories);
     }

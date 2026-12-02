@@ -84,13 +84,33 @@
                     </div>
                 @endif
             @elseif ($blocks && $blocks->count())
-                @php $photoNo = 0; @endphp
+                @php
+                    $photoNo = 0;
+                    $lastGroup = null;
+                @endphp
                 <div id="galGrid">
                     @foreach ($blocks as $block)
                         @php
                             $count = $block->items->count();
                             $no = $block->noLabel ?: str_pad($blocks->firstItem() + $loop->index, 2, '0', STR_PAD_LEFT);
+                            $groupId = $block->group->id ?? null;
+                            $titleTag = $block->group ? 'h3' : 'h2';
                         @endphp
+
+                        {{-- Sub category heading (e.g. 2026) above its events --}}
+                        @if ($groupId && $groupId !== $lastGroup)
+                            <div class="gal-yr">
+                                <div class="gal-yr__row">
+                                    <h2 class="gal-yr__title">{{ $block->group->title }}</h2>
+                                    <span class="gal-yr__line" aria-hidden="true"></span>
+                                </div>
+                                @if (!empty($block->group->desc))
+                                    <p class="gal-yr__desc">{{ $block->group->desc }}</p>
+                                @endif
+                            </div>
+                        @endif
+                        @php $lastGroup = $groupId; @endphp
+
                         <section class="gal-event" aria-label="{{ $block->title }}">
                             <header class="gal-event__head">
                                 @if ($block->showNo)
@@ -98,7 +118,7 @@
                                 @endif
                                 <div class="gal-event__text">
                                     <div class="gal-event__top">
-                                        <h2 class="gal-event__title">{{ $block->title }}</h2>
+                                        <{{ $titleTag }} class="gal-event__title">{{ $block->title }}</{{ $titleTag }}>
                                         @if ($block->date)
                                             <time class="gal-event__date" datetime="{{ $block->date->format('Y-m-d') }}">
                                                 {{ $block->date->format('d F Y') }}

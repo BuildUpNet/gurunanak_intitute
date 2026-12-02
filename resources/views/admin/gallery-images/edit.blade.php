@@ -42,7 +42,7 @@
                     @foreach($subcategories as $subcategory)
                         <option value="{{ $subcategory->id }}"
                             {{ old('gallery_sub_category_id', $image->gallery_sub_category_id) == $subcategory->id ? 'selected' : '' }}>
-                            {{ $subcategory->title }}
+                            {{ $subcategory->isEvent() ? '↳ ' : '' }}{{ $subcategory->pathLabel() }}
                         </option>
                     @endforeach
                 </select>
@@ -178,7 +178,8 @@ document.getElementById('category').addEventListener('change', function() {
             let html = '<option value="">None — show under category only</option>';
 
             data.forEach(function(item) {
-                html += `<option value="${item.id}">${item.title}</option>`;
+                let label = String(item.label || item.title).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+                html += `<option value="${item.id}">${item.parent_id ? '↳ ' : ''}${label}</option>`;
             });
 
             subcategory.innerHTML = html;

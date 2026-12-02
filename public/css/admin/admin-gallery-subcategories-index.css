@@ -1,0 +1,47 @@
+/* Gallery Sub Categories list: tree rows (events under their sub category) */
+.gsc-add-btn {
+    background: #0d47a1;
+    color: #fff;
+    border-radius: 10px;
+}
+
+.gsc-add-btn:hover {
+    background: #d32f2f;
+    color: #fff;
+}
+
+.gsc-btn {
+    border-radius: 10px;
+}
+
+.gsc-actions {
+    width: 190px;
+}
+
+.gsc-event {
+    padding-left: 34px !important;
+    position: relative;
+}
+
+.gsc-event__arrow {
+    position: absolute;
+    left: 12px;
+    top: 16px;
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+.gsc-tag {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    background: #eef2f7;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.gsc-tag--event {
+    background: #fff4e5;
+    color: #9a5b00;
+}

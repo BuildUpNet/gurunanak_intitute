@@ -55,7 +55,12 @@
         @endphp
         <a href="{{ $group->url }}" class="gal-group-row">
             <div class="gal-group-row__info">
-                <span class="gal-group-row__cat">{{ $group->category->title }}</span>
+                <span class="gal-group-row__cat">
+                    {{ $group->category->title }}
+                    @if ($group->sub && $group->sub->isEvent() && $group->sub->parent)
+                        › {{ $group->sub->parent->title }} › Event
+                    @endif
+                </span>
                 <strong class="gal-group-row__title">
                     @if ($group->sub)
                         {{ $group->sub->displayTitle() }}
